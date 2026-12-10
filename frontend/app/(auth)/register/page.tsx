@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRegister } from '@/hooks/useAuth'
+import { useRegister, useFirebaseSignIn } from '@/hooks/useAuth'
 import { registerSchema } from '@/lib/schemas/auth'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -14,6 +15,8 @@ export default function RegisterPage() {
   const [displayName, setDisplayName] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const register = useRegister()
+  const google = useFirebaseSignIn()
+  const busy = register.isPending || google.isPending
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -40,6 +43,8 @@ export default function RegisterPage() {
         <CardDescription>Free forever. No credit card required.</CardDescription>
       </CardHeader>
       <CardContent>
+        <GoogleSignInButton signIn={google} disabled={register.isPending} />
+
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <Input
@@ -48,7 +53,7 @@ export default function RegisterPage() {
               autoComplete="name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              disabled={register.isPending}
+              disabled={busy}
               aria-invalid={!!fieldErrors.display_name}
             />
             {fieldErrors.display_name && (
@@ -63,7 +68,7 @@ export default function RegisterPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              disabled={register.isPending}
+              disabled={busy}
               aria-invalid={!!fieldErrors.email}
             />
             {fieldErrors.email && (
@@ -78,7 +83,7 @@ export default function RegisterPage() {
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              disabled={register.isPending}
+              disabled={busy}
               aria-invalid={!!fieldErrors.password}
             />
             {fieldErrors.password && (
@@ -90,7 +95,7 @@ export default function RegisterPage() {
             <p className="text-sm text-destructive">{register.error.message}</p>
           )}
 
-          <Button type="submit" disabled={register.isPending} className="w-full">
+          <Button type="submit" disabled={busy} className="w-full">
             {register.isPending ? 'Creating account…' : 'Create account'}
           </Button>
         </form>
