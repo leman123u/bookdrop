@@ -13,6 +13,11 @@ from sqlalchemy.pool import NullPool
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
+from app.core.rate_limit import limiter
+
+# The login rate limit (5 per minute) would reject the many logins the test
+# fixtures make. Rate limiting stays on everywhere outside the test run.
+limiter.enabled = False
 
 
 @pytest.fixture(scope="session")

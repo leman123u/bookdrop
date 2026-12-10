@@ -35,6 +35,13 @@ class ReviewUpdate(BaseModel):
             raise ValueError("Rating must be between 1 and 5")
         return v
 
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, v: str | None) -> str | None:
+        if v is not None and len(v) > 500:
+            raise ValueError("Review text must be 500 characters or fewer")
+        return v
+
 
 class ReviewRead(BaseModel):
     id: uuid.UUID

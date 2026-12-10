@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useLogin } from '@/hooks/useAuth'
+import { useLogin, useFirebaseSignIn } from '@/hooks/useAuth'
 import { loginSchema } from '@/lib/schemas/auth'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,6 +14,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const login = useLogin()
+  const google = useFirebaseSignIn()
+  const busy = login.isPending || google.isPending
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -38,6 +41,8 @@ export default function LoginPage() {
         <CardTitle>Sign in to your account</CardTitle>
       </CardHeader>
       <CardContent>
+        <GoogleSignInButton signIn={google} disabled={login.isPending} />
+
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <Input
@@ -46,7 +51,7 @@ export default function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              disabled={login.isPending}
+              disabled={busy}
               aria-invalid={!!fieldErrors.email}
             />
             {fieldErrors.email && (
@@ -61,7 +66,7 @@ export default function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              disabled={login.isPending}
+              disabled={busy}
               aria-invalid={!!fieldErrors.password}
             />
             {fieldErrors.password && (
@@ -73,7 +78,7 @@ export default function LoginPage() {
             <p className="text-sm text-destructive">{login.error.message}</p>
           )}
 
-          <Button type="submit" disabled={login.isPending} className="w-full">
+          <Button type="submit" disabled={busy} className="w-full">
             {login.isPending ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
