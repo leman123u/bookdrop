@@ -8,15 +8,27 @@ Bookdrop is an AI-powered book discovery app. Users build shelves, rate books, a
 
 | Layer | Tech |
 |-------|------|
-| Frontend | Next.js 14+ (App Router), TypeScript, Tailwind CSS, shadcn/ui |
-| Backend | Python 3.11+, FastAPI, SQLAlchemy, Pydantic v2, Alembic |
-| Database | PostgreSQL |
-| AI | Anthropic Claude API (claude-sonnet-4-6 or newer) |
-| Auth | JWT (backend) + httpOnly cookie (frontend) |
-| State | React Query (server state), Zustand (client state) |
-| Validation | Zod (frontend mirrors backend Pydantic schemas) |
-| Testing | pytest + real test DB (backend), Playwright (frontend E2E) |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui |
+| Backend | Python 3.14 locally (3.11 in CI), FastAPI, SQLAlchemy async, Pydantic v2, Alembic |
+| Database | PostgreSQL 16, psycopg 3 async driver (`postgresql+psycopg_async://`) |
+| AI | Anthropic Claude API. Take model ids from the `claude-api` skill, not from memory |
+| Auth | JWT bearer token from the backend. The frontend keeps it in `localStorage` plus a readable cookie (`lib/token.ts`); the httpOnly cookie in the plan is not built yet. Firebase auth is being added. Check the code before changing auth |
+| State | React Query (server state) |
+| Validation | Zod 4 (frontend mirrors backend Pydantic schemas) |
+| Testing | pytest + real test DB (backend). No frontend test runner yet; Playwright E2E is planned |
 | Deploy | Vercel (frontend), Railway or Render (backend + DB) |
+
+## Commands
+
+| Task | Where | Command |
+|------|-------|---------|
+| Start databases | repo root | `docker compose up -d` (dev on 5432, test on 5433) |
+| Backend dev server | `backend/` | `.venv/Scripts/uvicorn app.main:app --reload` |
+| Backend tests | `backend/` | `DATABASE_URL=postgresql+psycopg_async://bookdrop:bookdrop@localhost:5433/bookdrop_test .venv/Scripts/python -m pytest tests/ -q` |
+| New migration | `backend/` | `.venv/Scripts/alembic revision --autogenerate -m "..."` then `.venv/Scripts/alembic upgrade head` |
+| Frontend dev server | `frontend/` | `npm run dev` |
+| Type-check | `frontend/` | `node node_modules/typescript/bin/tsc --noEmit` |
+| Lint | `frontend/` | `npm run lint` |
 
 ## Folder Conventions
 
@@ -41,7 +53,12 @@ bookdrop/
     lib/
       api.ts             # typed fetch wrapper
       schemas/           # Zod schemas (mirroring backend Pydantic)
-    types/               # shared TypeScript interfaces
+  .claude/
+    agents/              # the team (one file per role)
+    rules/               # backend and frontend standards, loaded by path
+    skills/              # build-feature, ship-check, learning-mode
+    hooks/               # scripts that enforce the gates
+    settings.json        # shared permissions and hooks
   docs/
     brainstorm.md
     prd.md
@@ -69,19 +86,46 @@ bookdrop/
 - `zod` for frontend validation
 - `shadcn/ui` for UI components
 
+- No secrets in the repo — `backend/.env` and `backend/firebase-admin.json` stay untracked and are never read or printed
+- No work directly on `main` — use a feature branch
+
+Detailed standards load automatically from `.claude/rules/backend.md` and `.claude/rules/frontend.md` when files in those folders are opened.
+
+## The Team
+
+The main session is the orchestrator. It delegates to the agents in `.claude/agents/`:
+
+| Agent | Job | Can edit |
+|-------|-----|----------|
+| `architect` | Plan, API contract, data model | No |
+| `backend-engineer` | Everything in `backend/` | `backend/` |
+| `frontend-engineer` | Everything in `frontend/` | `frontend/` |
+| `designer` | Screen specs, visual review against the design system | No |
+| `qa-engineer` | Tests and edge cases | Test files only |
+| `security-reviewer` | Auth, secrets, data access, prompts | No |
+| `supervisor` | Independent final review, runs on a different model | No |
+| `devops` | Docker, CI, deploy preparation | Infra files |
+
 ## Claude Code Workflow
 
 | Situation | What to do |
 |-----------|------------|
-| Planning a feature (3+ files) | `/plan` before writing any code |
-| Before merging a PR | `/review` skill |
-| Before launch | `/security-review` skill |
-| After completing a feature | `/simplify` skill to clean up |
+| Feature across backend and frontend, or 3+ files | `/build-feature <description>` |
+| Small fix in one folder | The builder agent for that folder, plus a regression test |
+| Before any code commit, PR, or saying "done" | `/ship-check` (required: a hook blocks code commits without supervisor approval) |
 | Claude API integration work | `/claude-api` skill |
+| Want explanations while building | `/learning-mode` |
+| Large or risky change | `/code-review` as an extra pass |
+| Before launch | `/security-review` |
 
-## Session Startup
+## What Is Enforced by Hooks
 
-Read this file at the start of every session to restore context before writing code.
+These run automatically from `.claude/settings.json`. They apply to Claude's actions, not to commands you type yourself.
+
+- Edits to `.env` files, service-account keys, `components/ui/`, and existing migrations are blocked
+- Every edited file is linted (frontend) or syntax-checked (backend) straight away
+- Claude cannot end a turn while changed code fails type-check, lint, or tests
+- Code commits need a supervisor approval for exactly the current changes; secrets cannot be committed; force-push is blocked
 
 ## Current Sprint Goal
 
